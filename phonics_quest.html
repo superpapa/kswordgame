@@ -9202,6 +9202,7 @@
 
     let soundEnabled = true;
     let audioCtx = null;
+    let speechVoices = [];
 
     let gameState = {
       mode: 'stage1',
@@ -9319,18 +9320,21 @@
     }
 
     function speakWord(text, rate = 0.95) {
-      if (!soundEnabled) return;
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'en-US';
-        utterance.rate = rate;
-        utterance.pitch = 1.05;
-        const voices = window.speechSynthesis.getVoices();
-        const preferred = voices.find(v => v.lang.includes('en-US') && (v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Natural')));
-        if (preferred) utterance.voice = preferred;
-        window.speechSynthesis.speak(utterance);
-      }
+      if (!soundEnabled || !text || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
+      const synth = window.speechSynthesis;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = rate;
+      utterance.pitch = 1.05;
+      utterance.volume = 1;
+      const voices = speechVoices.length ? speechVoices : synth.getVoices();
+      const preferred = voices.find(v => v.lang.toLowerCase() === 'en-us' && (v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Natural')))
+        || voices.find(v => v.lang.toLowerCase().startsWith('en'));
+      if (preferred) utterance.voice = preferred;
+      if (synth.speaking || synth.pending) synth.cancel();
+      if (synth.paused) synth.resume();
+      synth.speak(utterance);
+      if (synth.paused) synth.resume();
     }
 
     function speakCurrentWord(rate = 0.95) {
@@ -10370,7 +10374,12 @@
         }, 120);
       });
       if ('speechSynthesis' in window) {
-        window.speechSynthesis.getVoices();
+        const synth = window.speechSynthesis;
+        const updateVoices = () => {
+          speechVoices = synth.getVoices();
+        };
+        updateVoices();
+        synth.addEventListener('voiceschanged', updateVoices);
       }
     });
   </script>
