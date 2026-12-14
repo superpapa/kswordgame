@@ -9331,10 +9331,14 @@
       const preferred = voices.find(v => v.lang.toLowerCase() === 'en-us' && (v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Natural')))
         || voices.find(v => v.lang.toLowerCase().startsWith('en'));
       if (preferred) utterance.voice = preferred;
-      if (synth.speaking || synth.pending) synth.cancel();
-      if (synth.paused) synth.resume();
-      synth.speak(utterance);
-      if (synth.paused) synth.resume();
+      const interruptingSpeech = synth.speaking || synth.pending || synth.paused;
+      if (interruptingSpeech) {
+        synth.cancel();
+        // iOS Safari may drop a new utterance queued immediately after cancel().
+        window.setTimeout(() => synth.speak(utterance), 100);
+      } else {
+        synth.speak(utterance);
+      }
     }
 
     function speakCurrentWord(rate = 0.95) {
